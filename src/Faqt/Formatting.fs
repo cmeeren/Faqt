@@ -383,9 +383,12 @@ type private TryFormatConverter(fallback: exn -> obj -> obj) =
     // Each wrapper starts a fresh serializer, so its cycle/depth tracking must span those calls.
     let activeValues = new ThreadLocal<(obj | null) list>(fun () -> [])
 
-    let withSerializationScope value (options: JsonSerializerOptions) action =
+    let getMaxDepth (options: JsonSerializerOptions) =
+        if options.MaxDepth = 0 then 64 else options.MaxDepth
+
+    let withSerializationScope value options action =
         let previous = activeValues.Value
-        let maxDepth = if options.MaxDepth = 0 then 64 else options.MaxDepth
+        let maxDepth = getMaxDepth options
 
         if
             previous.Length >= maxDepth
@@ -405,9 +408,12 @@ type private TryFormatConverter(fallback: exn -> obj -> obj) =
         let t = if isNull value then typeof<obj> else value.GetType()
         JsonSerializer.Serialize(value, t, options)
 
+    let parse maxDepth (json: string) =
+        JsonDocument.Parse(json, JsonDocumentOptions(MaxDepth = maxDepth))
+
     let serializePropertyName (value: obj | null) (options: JsonSerializerOptions) =
         let str = serialize value options
-        use doc = JsonDocument.Parse(str)
+        use doc = parse (getMaxDepth options) str
 
         if doc.RootElement.ValueKind = JsonValueKind.String then
             doc.RootElement.GetString()
@@ -425,7 +431,10 @@ type private TryFormatConverter(fallback: exn -> obj -> obj) =
             (fun () ->
                 try
                     // Serialize to a string first to ensure failures do not leave the caller's writer in a partial state.
-                    use doc = serialize value options |> JsonDocument.Parse
+                    // For the same reason, only accept the depth that remains in the caller's writer.
+                    use doc =
+                        serialize value options |> parse (getMaxDepth options - writer.CurrentDepth)
+
                     doc.WriteTo(writer)
                 with ex ->
                     let fallbackValue = fallback ex value

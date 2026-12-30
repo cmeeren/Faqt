@@ -1823,20 +1823,67 @@ module TryFormatCycles =
         Assert.Contains("Value: healthy", format (data (box "healthy")))
 
 
-    [<Fact>]
-    let ``Values nested deeper than YamlDotNet's default limit are rendered as YAML`` () =
+    [<Theory>]
+    [<InlineData(0, 63, false)>]
+    [<InlineData(0, 64, true)>]
+    [<InlineData(10, 9, false)>]
+    [<InlineData(10, 10, true)>]
+    [<InlineData(100, 99, false)>]
+    [<InlineData(100, 100, true)>]
+    [<InlineData(500, 499, false)>]
+    let ``Nested values respect the configured recursion limit`` maxDepth depth expectFallback =
         let rec nest depth : obj =
             if depth = 0 then "leaf" else [| nest (depth - 1) |]
 
         let format =
             YamlFormatterBuilder.Default
-                .ConfigureJsonSerializerOptions(fun options -> options.MaxDepth <- 500)
-                .TryFormatFallback(fun _ _ -> nest 200)
+                .ConfigureJsonSerializerOptions(fun options -> options.MaxDepth <- maxDepth)
                 .Build()
 
-        let output = format (data (TestUnserializableType()))
-        Assert.Contains(String.replicate 199 "- " + "[leaf]", output)
+        let output = format (data (nest depth))
+        Assert.Equal(expectFallback, output.Contains("SERIALIZATION EXCEPTION"))
+        Assert.Equal(not expectFallback, output.Contains(String.replicate (depth - 1) "- " + "[leaf]"))
         Assert.Contains("After: preserved", output)
+
+
+    [<Theory>]
+    [<InlineData(0, 63, false)>]
+    [<InlineData(0, 64, true)>]
+    [<InlineData(0, 65, true)>]
+    [<InlineData(10, 9, false)>]
+    [<InlineData(10, 10, true)>]
+    [<InlineData(100, 99, false)>]
+    [<InlineData(100, 100, true)>]
+    [<InlineData(100, 101, true)>]
+    let ``Nested values ending in an empty collection respect the configured recursion limit``
+        maxDepth
+        depth
+        expectFallback
+        =
+        let rec nest depth : obj =
+            if depth = 1 then [||] else [| nest (depth - 1) |]
+
+        let format =
+            YamlFormatterBuilder.Default
+                .ConfigureJsonSerializerOptions(fun options -> options.MaxDepth <- maxDepth)
+                .Build()
+
+        let output = format (data (nest depth))
+        Assert.Equal(expectFallback, output.Contains("SERIALIZATION EXCEPTION"))
+        Assert.Contains("After: preserved", output)
+
+
+    [<Fact>]
+    let ``Nested dictionary keys respect a raised recursion limit`` () =
+        let rec nest depth : obj =
+            if depth = 0 then "leaf" else [| nest (depth - 1) |]
+
+        let format =
+            YamlFormatterBuilder.Default.ConfigureJsonSerializerOptions(fun options -> options.MaxDepth <- 100).Build()
+
+        let output = format (data (dict [ TryFormat(nest 80), 1 ]))
+        Assert.DoesNotContain("SERIALIZATION EXCEPTION", output)
+        Assert.Contains(String('[', 80), output)
 
 
     [<Fact>]

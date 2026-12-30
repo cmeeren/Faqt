@@ -10,6 +10,10 @@ Release notes
   changes and new nesting limits.
 * Strings that start or end with a tab are now quoted in failure messages. Multi-line strings that end with a tab or
   contain a line with only tabs are now shown on one line with escaped line breaks, as was already the case for spaces.
+* Setting `JsonSerializerOptions.MaxDepth` above 64 with `ConfigureJsonSerializerOptions` now takes effect. Previously,
+  values nested deeper than 64 levels were still shown as a serialization exception.
+* Fixed assertions throwing `JsonException` instead of `AssertionFailedException` for some values nested exactly as deep
+  as `MaxDepth` allows (64 levels by default).
 
 ### 6.2.0 (2026-11-25)
 
