@@ -1,7 +1,7 @@
 Release notes
 ==============
 
-### Unreleased
+### 6.2.1 (2026-12-30)
 
 * Updated YamlDotNet from 16.1.3 to 18.1.2, which fixes a high-severity vulnerability
   ([GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h)) that NuGet reports as NU1903 when
