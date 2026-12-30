@@ -1,6 +1,16 @@
 Release notes
 ==============
 
+### Unreleased
+
+* Updated YamlDotNet from 16.1.3 to 18.1.2, which fixes a high-severity vulnerability
+  ([GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h)) that NuGet reports as NU1903 when
+  restoring projects that use Faqt. Faqt itself is not affected, since it only loads YAML it has generated. If you also
+  use YamlDotNet directly, see its [release notes](https://github.com/YamlDotNet/YamlDotNet/releases) for breaking
+  changes and new nesting limits.
+* Strings that start or end with a tab are now quoted in failure messages. Multi-line strings that end with a tab or
+  contain a line with only tabs are now shown on one line with escaped line breaks, as was already the case for spaces.
+
 ### 6.2.0 (2026-11-25)
 
 * HTTP failure messages now mask secrets by default: credential headers such as `Authorization` (keeping the scheme,

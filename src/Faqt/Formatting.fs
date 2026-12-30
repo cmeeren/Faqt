@@ -517,7 +517,8 @@ module private FormattingHelpers =
 
 
     let formatAsYaml getYamlVisitor (json: string) =
-        let yaml = YamlStream()
+        // JsonSerializerOptions.MaxDepth already limits the nesting, and users can set it above YamlStream's default limit.
+        let yaml = YamlStream(MaxDepth = 0)
 
         let loaded =
             try

@@ -1824,6 +1824,22 @@ module TryFormatCycles =
 
 
     [<Fact>]
+    let ``Values nested deeper than YamlDotNet's default limit are rendered as YAML`` () =
+        let rec nest depth : obj =
+            if depth = 0 then "leaf" else [| nest (depth - 1) |]
+
+        let format =
+            YamlFormatterBuilder.Default
+                .ConfigureJsonSerializerOptions(fun options -> options.MaxDepth <- 500)
+                .TryFormatFallback(fun _ _ -> nest 200)
+                .Build()
+
+        let output = format (data (TestUnserializableType()))
+        Assert.Contains(String.replicate 199 "- " + "[leaf]", output)
+        Assert.Contains("After: preserved", output)
+
+
+    [<Fact>]
     let ``Shared values in sibling branches are not cycles`` () =
         let shared = Node(fun () -> box "leaf")
 
